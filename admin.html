@@ -1013,6 +1013,9 @@ let billCart=[], billDiscType="percent", billPayMethod="cash", billPaid=true;
 /* ---- Nhiều hoá đơn chờ cùng lúc (giống KiotViet) ---- */
 let pendingBills=[], activeBillIdx=0;
 const PB_KEY="myphamHH_pendingBills_v1";
+// Mỗi máy có 1 ID để tránh vòng lặp feedback khi listener nhận chính dữ liệu mình vừa đẩy lên
+const PB_CLIENT_ID="pbc_"+Math.random().toString(36).slice(2,10)+Date.now().toString(36);
+let _pbUnsub=null;
 function newPendingBill(){
   return{
     id:"pb_"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),
@@ -1072,20 +1075,23 @@ function switchPendingBill(idx){
 }
 window.switchPendingBill=switchPendingBill;
 function addPendingBill(){
-  syncFormToPending();
-  pendingBills.push(newPendingBill());
+  syncFormToPending();pushCurrentPendingToCloud();
+  const nb=newPendingBill();pendingBills.push(nb);
   activeBillIdx=pendingBills.length-1;
   loadPendingToForm();renderPendingTabs();savePendingBills();
+  pushPendingBillToCloud(nb);
 }
 window.addPendingBill=addPendingBill;
 function removePendingBill(idx){
   const b=pendingBills[idx];if(!b)return;
+  const removedId=b.id;
   const doRemove=()=>{
     pendingBills.splice(idx,1);
-    if(pendingBills.length===0){pendingBills.push(newPendingBill());activeBillIdx=0;}
+    if(pendingBills.length===0){pendingBills.push(newPendingBill());activeBillIdx=0;pushPendingBillToCloud(pendingBills[0]);}
     else if(idx<activeBillIdx)activeBillIdx--;
     else if(idx===activeBillIdx)activeBillIdx=Math.min(activeBillIdx,pendingBills.length-1);
     loadPendingToForm();renderPendingTabs();savePendingBills();
+    removePendingBillFromCloud(removedId);
   };
   if(b.cart&&b.cart.length){
     confirmModal("Huỷ hoá đơn chờ?",`Hoá đơn này có <b>${b.cart.length} mặt hàng</b>. Chắc chắn huỷ?`,doRemove);
@@ -1116,8 +1122,64 @@ function renderPendingTabs(){
 window.renderPendingTabs=renderPendingTabs;
 // Lưu khi mọi thao tác thay đổi state
 let _pbSaveTm=0;
-function pbDirty(){clearTimeout(_pbSaveTm);_pbSaveTm=setTimeout(()=>{syncFormToPending();savePendingBills();renderPendingTabs();},300);}
+function pbDirty(){clearTimeout(_pbSaveTm);_pbSaveTm=setTimeout(()=>{syncFormToPending();savePendingBills();pushCurrentPendingToCloud();renderPendingTabs();},300);}
 window.pbDirty=pbDirty;
+
+// Đẩy hoá đơn chờ hiện tại lên Firestore cho các máy khác thấy
+function pushCurrentPendingToCloud(){
+  if(!CLOUD||!cloudReady)return;
+  const b=pendingBills[activeBillIdx];if(!b)return;
+  b.updatedAt=Date.now();b._cid=PB_CLIENT_ID;
+  CB.commit([{op:"set",col:"pendingBills",id:b.id,data:JSON.parse(JSON.stringify(b)),merge:false}]).catch(()=>{});
+}
+function pushPendingBillToCloud(b){
+  if(!CLOUD||!cloudReady||!b||!b.id)return;
+  b.updatedAt=Date.now();b._cid=PB_CLIENT_ID;
+  CB.commit([{op:"set",col:"pendingBills",id:b.id,data:JSON.parse(JSON.stringify(b)),merge:false}]).catch(()=>{});
+}
+function removePendingBillFromCloud(id){
+  if(!CLOUD||!cloudReady||!id)return;
+  CB.commit([{op:"del",col:"pendingBills",id}]).catch(()=>{});
+}
+
+// Lắng nghe realtime: khi máy khác thay đổi hoá đơn chờ, cập nhật tức thì
+function startPbSync(){
+  if(!CLOUD||_pbUnsub)return;
+  _pbUnsub=CB.listen("pendingBills",changes=>{
+    let touched=false,activeChanged=false;
+    for(const c of changes){
+      const i=pendingBills.findIndex(b=>b.id===c.id);
+      if(c.type==="removed"){
+        if(i<0)continue;
+        const wasActive=(i===activeBillIdx);
+        pendingBills.splice(i,1);
+        if(wasActive){
+          if(pendingBills.length===0){pendingBills.push(newPendingBill());activeBillIdx=0;}
+          else activeBillIdx=Math.min(activeBillIdx,pendingBills.length-1);
+          activeChanged=true;
+        }else if(i<activeBillIdx)activeBillIdx--;
+        touched=true;continue;
+      }
+      const remote=c.data||{};
+      // Bỏ qua update do chính máy này vừa đẩy lên (chống feedback)
+      if(remote._cid===PB_CLIENT_ID&&i>=0&&(remote.updatedAt||0)<=(pendingBills[i].updatedAt||0))continue;
+      const normalized={id:c.id,...remote};
+      if(i<0){pendingBills.push(normalized);touched=true;}
+      else if((remote.updatedAt||0)>(pendingBills[i].updatedAt||0)){
+        pendingBills[i]=normalized;
+        if(i===activeBillIdx)activeChanged=true;
+        touched=true;
+      }
+    }
+    if(!touched)return;
+    savePendingBills();renderPendingTabs();
+    // Nếu modal đang mở và hoá đơn active vừa bị thay đổi từ máy khác → load lại form
+    if(activeChanged&&document.getElementById("billCartWrap"))loadPendingToForm();
+    // Cập nhật khung "Hoá đơn đang xử lý dở" trên trang POS
+    if(current==="salesPos"&&!document.getElementById("billCartWrap"))renderSalesPos();
+  },err=>{console.warn("pendingBills sync lỗi:",err);});
+}
+function stopPbSync(){if(_pbUnsub){try{_pbUnsub();}catch(e){}_pbUnsub=null;}}
 const PAY_LABEL={cash:"💵 Tiền mặt",transfer:"🏦 Chuyển khoản"};
 // Hoá đơn cũ (trước khi có phần thanh toán) coi như đã thanh toán
 const billIsPaid=b=>b.paid!==false;
@@ -1605,10 +1667,12 @@ function saveBill(andPrint){
   }
   save();syncReceipt(byId(DB.bills,billId));
   // Xoá hoá đơn này khỏi danh sách chờ, giữ các hoá đơn chờ khác
+  const removedPbId=pendingBills[activeBillIdx]?.id;
   pendingBills.splice(activeBillIdx,1);
-  if(pendingBills.length===0){pendingBills.push(newPendingBill());activeBillIdx=0;}
+  if(pendingBills.length===0){pendingBills.push(newPendingBill());activeBillIdx=0;pushPendingBillToCloud(pendingBills[0]);}
   else if(activeBillIdx>=pendingBills.length)activeBillIdx=pendingBills.length-1;
   savePendingBills();
+  if(removedPbId)removePendingBillFromCloud(removedPbId);
   // Nếu không còn hoá đơn nào có nội dung → đóng modal; còn thì chuyển qua hoá đơn kế tiếp
   const hasMore=pendingBills.some(b=>b.cart.length);
   if(hasMore){loadPendingToForm();renderPendingTabs();toast(toastMsg);}
@@ -2914,7 +2978,7 @@ function cloudStart(){
       if(col==="orders")onOrderChanges(changes);
       if(!cloudReady){
         cloudLoaded.add(col);
-        if(cloudLoaded.size===CLOUD_COLS.length){cloudReady=true;updateOrderBadge();startRoute();autoSeedShopOnce();}
+        if(cloudLoaded.size===CLOUD_COLS.length){cloudReady=true;updateOrderBadge();startRoute();autoSeedShopOnce();startPbSync();}
         return;
       }
       cloudRerender();
@@ -2927,7 +2991,7 @@ function cloudStart(){
     }));
   }
 }
-function cloudStop(){cloudUnsubs.forEach(u=>{try{u();}catch(e){}});cloudUnsubs=[];cloudReady=false;}
+function cloudStop(){cloudUnsubs.forEach(u=>{try{u();}catch(e){}});cloudUnsubs=[];cloudReady=false;stopPbSync();}
 function cloudLogout(){try{localStorage.removeItem(CLOUD_USER_KEY);}catch(e){}CB.signOut();}
 
 function setupCloudLogin(){
