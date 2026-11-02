@@ -392,6 +392,22 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
   .lbl-code{font-size:3.8pt;font-variant-numeric:tabular-nums;line-height:1.1;word-break:break-all;max-width:100%}
 }
 .bill-summary .s-row{display:flex;justify-content:space-between;align-items:center}
+/* Thanh tab nhiều hoá đơn chờ (giống KiotViet) */
+.pending-tabs{display:flex;gap:6px;overflow-x:auto;padding:4px 2px 12px;margin:-4px -4px 10px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.pending-tabs::-webkit-scrollbar{display:none}
+.pb-tab{flex-shrink:0;display:inline-flex;align-items:center;gap:7px;padding:7px 10px 7px 12px;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);border-radius:100px;font-family:inherit;font-size:12.5px;font-weight:600;cursor:pointer;transition:.15s;max-width:220px;white-space:nowrap}
+.pb-tab:hover{border-color:var(--rose-soft)}
+.pb-tab.active{background:var(--rose);color:#fff;border-color:var(--rose);box-shadow:0 2px 8px rgba(198,79,123,.3)}
+.pb-tab .pb-name{overflow:hidden;text-overflow:ellipsis;max-width:110px}
+.pb-tab .pb-badge{background:rgba(255,255,255,.25);padding:1px 7px;border-radius:100px;font-size:11px;font-weight:700}
+.pb-tab:not(.active) .pb-badge{background:var(--rose);color:#fff}
+.pb-tab .pb-total{font-size:11.5px;font-weight:700;opacity:.9;font-variant-numeric:tabular-nums}
+.pb-tab .pb-x{width:18px;height:18px;display:grid;place-items:center;border-radius:50%;font-size:14px;line-height:1;opacity:.6;cursor:pointer;margin-left:2px}
+.pb-tab .pb-x:hover{opacity:1;background:rgba(0,0,0,.1)}
+.pb-tab.active .pb-x:hover{background:rgba(255,255,255,.25)}
+.pb-add{flex-shrink:0;width:34px;height:34px;border:1.5px dashed var(--rose-soft);background:transparent;color:var(--rose);border-radius:50%;font-size:17px;font-weight:700;cursor:pointer;display:grid;place-items:center;font-family:inherit}
+.pb-add:hover{background:var(--rose-soft);color:#fff;border-style:solid}
+.pending-badge{display:inline-flex;align-items:center;gap:6px;background:var(--warn);color:#fff;padding:4px 10px;border-radius:100px;font-size:12px;font-weight:700;margin-left:10px;cursor:pointer}
 .bill-summary .s-total{font-weight:700;font-size:17px;border-top:1px solid var(--line);padding-top:8px;margin-top:2px}
 .bill-cart-table{width:100%;border-collapse:collapse;min-width:auto}
 .bill-cart-table th{padding:8px 10px;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-soft);font-weight:700;background:var(--surface-2);text-align:left}
@@ -993,6 +1009,115 @@ function delTxn(id){
 
 /* ======= BÁN HÀNG (POS) ======= */
 let billCart=[], billDiscType="percent", billPayMethod="cash", billPaid=true;
+
+/* ---- Nhiều hoá đơn chờ cùng lúc (giống KiotViet) ---- */
+let pendingBills=[], activeBillIdx=0;
+const PB_KEY="myphamHH_pendingBills_v1";
+function newPendingBill(){
+  return{
+    id:"pb_"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),
+    cart:[],custId:"",phone:"",note:"",
+    discType:"percent",discAmt:0,
+    payMethod:"cash",paid:true,
+    date:new Date().toISOString().slice(0,10),
+    createdAt:Date.now()
+  };
+}
+function loadPendingBills(){
+  try{const raw=localStorage.getItem(PB_KEY);pendingBills=raw?JSON.parse(raw):[];if(!Array.isArray(pendingBills))pendingBills=[];}
+  catch(e){pendingBills=[];}
+  if(activeBillIdx>=pendingBills.length)activeBillIdx=Math.max(0,pendingBills.length-1);
+}
+function savePendingBills(){
+  try{localStorage.setItem(PB_KEY,JSON.stringify(pendingBills));}catch(e){}
+}
+function syncFormToPending(){
+  const b=pendingBills[activeBillIdx];if(!b)return;
+  b.cart=billCart.slice().map(i=>({...i}));
+  b.discType=billDiscType;
+  b.payMethod=billPayMethod;
+  b.paid=billPaid;
+  const g=id=>document.getElementById(id);
+  if(g("bDate"))b.date=g("bDate").value;
+  if(g("bCust"))b.custId=g("bCust").value;
+  if(g("bPhone"))b.phone=g("bPhone").value;
+  if(g("bNote"))b.note=g("bNote").value.trim();
+  if(g("bDisc"))b.discAmt=+g("bDisc").value||0;
+}
+function loadPendingToForm(){
+  const b=pendingBills[activeBillIdx];if(!b)return;
+  billCart=b.cart.slice().map(i=>({...i}));
+  billDiscType=b.discType||"percent";
+  billPayMethod=b.payMethod||"cash";
+  billPaid=b.paid!==false;
+  const g=id=>document.getElementById(id);
+  if(g("bDate"))g("bDate").value=b.date||new Date().toISOString().slice(0,10);
+  if(g("bPhone"))g("bPhone").value=b.phone||"";
+  if(g("bNote"))g("bNote").value=b.note||"";
+  if(g("bDisc"))g("bDisc").value=b.discAmt||0;
+  if(g("bCust")){g("bCust").value=b.custId||"";onBillCustChange();}
+  if(b.phone)lookupPhone(b.phone);
+  g("dPct")?.classList.toggle("active",billDiscType==="percent");
+  g("dAmt")?.classList.toggle("active",billDiscType==="amount");
+  document.querySelectorAll("#payMethodT button").forEach(x=>x.classList.toggle("active",x.dataset.v===billPayMethod));
+  document.querySelectorAll("#payStatusT button").forEach(x=>x.classList.toggle("active",(x.dataset.v==="paid")===billPaid));
+  renderBillCart();updatePayHint();renderPayQR();
+}
+function switchPendingBill(idx){
+  if(idx===activeBillIdx)return;
+  syncFormToPending();savePendingBills();
+  activeBillIdx=idx;
+  loadPendingToForm();
+  renderPendingTabs();
+}
+window.switchPendingBill=switchPendingBill;
+function addPendingBill(){
+  syncFormToPending();
+  pendingBills.push(newPendingBill());
+  activeBillIdx=pendingBills.length-1;
+  loadPendingToForm();renderPendingTabs();savePendingBills();
+}
+window.addPendingBill=addPendingBill;
+function removePendingBill(idx){
+  const b=pendingBills[idx];if(!b)return;
+  const doRemove=()=>{
+    pendingBills.splice(idx,1);
+    if(pendingBills.length===0){pendingBills.push(newPendingBill());activeBillIdx=0;}
+    else if(idx<activeBillIdx)activeBillIdx--;
+    else if(idx===activeBillIdx)activeBillIdx=Math.min(activeBillIdx,pendingBills.length-1);
+    loadPendingToForm();renderPendingTabs();savePendingBills();
+  };
+  if(b.cart&&b.cart.length){
+    confirmModal("Huỷ hoá đơn chờ?",`Hoá đơn này có <b>${b.cart.length} mặt hàng</b>. Chắc chắn huỷ?`,doRemove);
+  }else doRemove();
+}
+window.removePendingBill=removePendingBill;
+function pendingBillLabel(b,i){
+  const cust=byId(DB.customers,b.custId);
+  if(cust)return cust.name.split(" ").slice(-2).join(" ");
+  if(b.phone)return "SĐT "+b.phone.replace(/\s/g,"").slice(-4);
+  return "HĐ "+(i+1);
+}
+function renderPendingTabs(){
+  const wrap=document.getElementById("pendingTabs");if(!wrap)return;
+  wrap.innerHTML=pendingBills.map((b,i)=>{
+    const name=pendingBillLabel(b,i);
+    const qty=b.cart.reduce((s,it)=>s+it.qty,0);
+    const total=b.cart.reduce((s,it)=>s+it.qty*it.unitPrice,0);
+    const active=i===activeBillIdx?"active":"";
+    return `<button type="button" class="pb-tab ${active}" onclick="switchPendingBill(${i})">
+      <span class="pb-name">${esc(name)}</span>
+      ${qty?`<span class="pb-badge">${qty}</span>`:""}
+      ${total?`<span class="pb-total">${money(total)}</span>`:""}
+      <span class="pb-x" onclick="event.stopPropagation();removePendingBill(${i})" title="Huỷ hoá đơn">×</span>
+    </button>`;
+  }).join("")+`<button type="button" class="pb-add" onclick="addPendingBill()" title="Thêm hoá đơn mới">＋</button>`;
+}
+window.renderPendingTabs=renderPendingTabs;
+// Lưu khi mọi thao tác thay đổi state
+let _pbSaveTm=0;
+function pbDirty(){clearTimeout(_pbSaveTm);_pbSaveTm=setTimeout(()=>{syncFormToPending();savePendingBills();renderPendingTabs();},300);}
+window.pbDirty=pbDirty;
 const PAY_LABEL={cash:"💵 Tiền mặt",transfer:"🏦 Chuyển khoản"};
 // Hoá đơn cũ (trước khi có phần thanh toán) coi như đã thanh toán
 const billIsPaid=b=>b.paid!==false;
@@ -1003,6 +1128,8 @@ function billPayPills(b){
 
 function renderSalesPos(){
   if(!isMob())topBtn("＋ Lập hóa đơn","primary",()=>openBillModal());
+  loadPendingBills();
+  const pendingWithItems=pendingBills.filter(b=>b.cart&&b.cart.length);
   const c=document.getElementById("content");
   const bills=DB.bills||[];
   const legacySales=DB.transactions.filter(t=>t.type==="sale");
@@ -1018,6 +1145,16 @@ function renderSalesPos(){
       <div class="stat"><div class="label">⏳ Chưa thu</div><div class="val" style="color:${unpaid.length?"var(--warn)":"inherit"}">${money(unpaid.reduce((s,b)=>s+b.total,0))}</div><div class="foot">${unpaid.length} hóa đơn chưa thanh toán</div></div>
       <div class="stat"><div class="label">📋 Số hóa đơn</div><div class="val">${fmt(bills.length+legacySales.length)}</div></div>
     </div>
+    ${pendingWithItems.length?`<div class="panel" style="border:1.5px dashed var(--warn);background:#fff8ec">
+      <div class="panel-head"><h2>⏳ Hoá đơn đang xử lý dở</h2></div>
+      <div class="panel-body" style="padding-top:4px">
+        <p class="muted" style="margin:0 0 10px;font-size:13px">${pendingWithItems.length} hoá đơn chưa thanh toán xong, có thể tiếp tục bất cứ lúc nào.</p>
+        <div style="display:flex;flex-wrap:wrap;gap:8px">
+          ${pendingBills.map((b,i)=>b.cart.length?`<button type="button" class="btn sm" onclick="openBillModal();setTimeout(()=>switchPendingBill(${i}),80)" style="display:inline-flex;align-items:center;gap:8px"><span>${esc(pendingBillLabel(b,i))}</span><span style="background:var(--rose);color:#fff;padding:2px 8px;border-radius:100px;font-size:11.5px">${b.cart.reduce((s,x)=>s+x.qty,0)}</span><b style="color:var(--rose-deep)">${money(b.cart.reduce((s,x)=>s+x.qty*x.unitPrice,0))}</b></button>`:"").join("")}
+          <button type="button" class="btn primary sm" onclick="openBillModal();setTimeout(()=>addPendingBill(),80)">＋ Hoá đơn mới</button>
+        </div>
+      </div>
+    </div>`:""}
     <div class="panel">
       <div class="panel-head"><h2>Lịch sử hóa đơn</h2>${!isMob()?`<button class="btn primary" onclick="openBillModal()">＋ Lập hóa đơn</button>`:""}</div>
       <div id="billList"></div>
@@ -1094,9 +1231,14 @@ function renderPurchases(){
 /* ======= HÓA ĐƠN (BILL MODAL) ======= */
 function openBillModal(){
   if(!DB.products.length){toast("Hãy thêm mặt hàng trước");go("products");return;}
+  loadPendingBills();
+  if(pendingBills.length===0){pendingBills.push(newPendingBill());activeBillIdx=0;savePendingBills();}
   billCart=[];billDiscType="percent";billPayMethod="cash";billPaid=true;
   _renderBillModal();
+  renderPendingTabs();
+  loadPendingToForm();
 }
+window.openBillModal=openBillModal;
 const BACKUP_KEY="myphamHH_lastBackup";
 const BACKUP_DAYS=7;
 const lastBackupAt=()=>{try{return +(localStorage.getItem(BACKUP_KEY)||0);}catch(e){return 0;}};
@@ -1156,6 +1298,7 @@ function setPayMethod(m){
   // Chọn Chuyển khoản khi đang là "Đã thanh toán" → tự chuyển về "Chưa thanh toán" để tạo QR cho khách
   if(m==="transfer"&&billPaid)setPaid(false);
   else renderPayQR();
+  pbDirty();
 }
 function billNote(){return "";}
 function renderPayQR(){
@@ -1167,7 +1310,7 @@ function renderPayQR(){
 function setPaid(paid){
   billPaid=paid;
   document.querySelectorAll("#payStatusT button").forEach(b=>b.classList.toggle("active",(b.dataset.v==="paid")===paid));
-  updatePayHint();renderPayQR();
+  updatePayHint();renderPayQR();pbDirty();
 }
 function updatePayHint(){
   const h=document.getElementById("payHint");if(!h)return;
@@ -1178,8 +1321,9 @@ function _renderBillModal(){
   const custOpts=`<option value="">— Khách lẻ —</option>`+DB.customers.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join("");
   const prodOpts=DB.products.slice().sort((a,b)=>a.name.localeCompare(b.name,"vi")).map(p=>`<option value="${p.id}">${esc(p.name)} (còn ${p.stock})</option>`).join("");
   mountModal(`<div class="modal" style="max-width:580px">
-    <div class="modal-head"><h2>💰 Lập hóa đơn</h2><button class="icon-btn" onclick="closeModal()">✕</button></div>
+    <div class="modal-head"><h2>💰 Lập hóa đơn</h2><button class="icon-btn" onclick="closeBillKeepPending()" title="Thu nhỏ (giữ các hoá đơn chờ)">✕</button></div>
     <div class="modal-body">
+      <div id="pendingTabs" class="pending-tabs"></div>
       <div class="grid-2">
         <div class="field"><label>Ngày</label><input id="bDate" type="date" value="${new Date().toISOString().slice(0,10)}"></div>
         <div class="field"><label>Khách hàng</label><select id="bCust" onchange="onBillCustChange()">${custOpts}</select></div>
@@ -1227,6 +1371,11 @@ function _renderBillModal(){
   renderBillCart();
   document.getElementById("saveBillBtn").onclick=()=>saveBill(false);
   document.getElementById("savePrintBtn").onclick=()=>saveBill(true);
+  // Theo dõi mọi thay đổi để tự lưu vào pending
+  ["bDate","bCust","bPhone","bNote","bDisc"].forEach(id=>{
+    const el=document.getElementById(id);if(el)el.addEventListener("input",pbDirty);
+    if(el&&(el.tagName==="SELECT"))el.addEventListener("change",pbDirty);
+  });
 }
 function lookupPhone(phone){
   const box=document.getElementById("bPhoneBox");
@@ -1275,7 +1424,7 @@ function setDiscType(type){
   billDiscType=type;
   document.getElementById("dPct").classList.toggle("active",type==="percent");
   document.getElementById("dAmt").classList.toggle("active",type==="amount");
-  updateBillSummary();
+  updateBillSummary();pbDirty();
 }
 function billAddItem(){
   const p=productById(document.getElementById("bProd").value);
@@ -1289,7 +1438,7 @@ function billAddItem(){
   const totalQty=billCart.filter(i=>i.productId===p.id).reduce((s,i)=>s+i.qty,0);
   if(totalQty>p.stock){const ci=billCart.find(i=>i.productId===p.id);if(ci)ci.qty=Math.max(1,p.stock-billCart.filter(i=>i.productId===p.id&&i!==ci).reduce((s,i)=>s+i.qty,0));toast(`⚠️ Kho chỉ còn ${p.stock}`);}
   document.getElementById("bQty").value=1;
-  renderBillCart();
+  renderBillCart();pbDirty();
 }
 function scanInfoHtml(code,p,extra=""){
   const head=`<div class="scan-code">Mã vừa quét: <b>${esc(code)}</b></div>`;
@@ -1306,7 +1455,7 @@ function billScanQR(){
     const inCart=billCart.find(i=>i.productId===p.id),qty=inCart?inCart.qty:0;
     if(p.stock<=qty){show("warn",scanInfoHtml(code,p,`<div class="scan-note">${p.stock<=0?"Sản phẩm đã hết hàng.":`Kho chỉ còn ${p.stock}, hoá đơn đã đủ số lượng.`}</div>`));return;}
     if(inCart)inCart.qty++;else billCart.push({productId:p.id,qty:1,unitPrice:p.price,unitCost:p.cost});
-    renderBillCart();
+    renderBillCart();pbDirty();
     show("ok",scanInfoHtml(code,p,`<div class="scan-note">✓ Đã thêm vào hoá đơn · số lượng: <b>${qty+1}</b></div>`));
   });
 }
@@ -1354,6 +1503,7 @@ function billAddFromPicker(productId){
   const existing=billCart.find(i=>i.productId===p.id);
   if(existing){if(existing.qty<p.stock)existing.qty++;else{toast(`⚠️ Kho chỉ còn ${p.stock}`);return;}}
   else billCart.push({productId:p.id,qty:1,unitPrice:p.price,unitCost:p.cost});
+  pbDirty();
   filterPickerProds(document.getElementById("ppQ")?.value||"");
   // update Xong button count
   const xongBtn=document.querySelector(".modal-foot .btn.primary");
@@ -1365,11 +1515,12 @@ function billPickQty(productId,delta){
   item.qty+=delta;
   if(item.qty<=0){billCart=billCart.filter(i=>i.productId!==productId);}
   else if(p&&item.qty>p.stock){item.qty=p.stock;toast(`⚠️ Kho chỉ còn ${p.stock}`);}
+  pbDirty();
   filterPickerProds(document.getElementById("ppQ")?.value||"");
   const xongBtn=document.querySelector(".modal-foot .btn.primary");
   if(xongBtn)xongBtn.textContent=`✓ Xong (${billCart.reduce((s,i)=>s+i.qty,0)} sản phẩm)`;
 }
-function billRemoveItem(idx){billCart.splice(idx,1);renderBillCart();}
+function billRemoveItem(idx){billCart.splice(idx,1);renderBillCart();pbDirty();}
 function billUpdateQty(idx,val){
   const item=billCart[idx];if(!item)return;
   const p=productById(item.productId);
@@ -1379,6 +1530,7 @@ function billUpdateQty(idx,val){
   // re-render price cell
   const cell=document.getElementById("bcell_"+idx);
   if(cell)cell.textContent=money(item.qty*item.unitPrice);
+  pbDirty();
 }
 function renderBillCart(){
   const wrap=document.getElementById("billCartWrap");if(!wrap)return;
@@ -1451,9 +1603,23 @@ function saveBill(andPrint){
       if(earned>0)toastMsg+=` · Tích +${fmt(earned)} điểm`;
     }
   }
-  save();syncReceipt(byId(DB.bills,billId));closeModal();toast(toastMsg);go(current);
+  save();syncReceipt(byId(DB.bills,billId));
+  // Xoá hoá đơn này khỏi danh sách chờ, giữ các hoá đơn chờ khác
+  pendingBills.splice(activeBillIdx,1);
+  if(pendingBills.length===0){pendingBills.push(newPendingBill());activeBillIdx=0;}
+  else if(activeBillIdx>=pendingBills.length)activeBillIdx=pendingBills.length-1;
+  savePendingBills();
+  // Nếu không còn hoá đơn nào có nội dung → đóng modal; còn thì chuyển qua hoá đơn kế tiếp
+  const hasMore=pendingBills.some(b=>b.cart.length);
+  if(hasMore){loadPendingToForm();renderPendingTabs();toast(toastMsg);}
+  else{closeModal();toast(toastMsg);go(current);}
   if(andPrint)printBill(billId);
 }
+// Đóng modal nhưng GIỮ lại các hoá đơn chờ trong localStorage
+function closeBillKeepPending(){
+  syncFormToPending();savePendingBills();closeModal();go(current);
+}
+window.closeBillKeepPending=closeBillKeepPending;
 
 /* ---- Chi tiết & in hoá đơn ---- */
 const billCode=b=>"HĐ"+String(b.id).slice(-6).toUpperCase();
