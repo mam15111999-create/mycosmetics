@@ -380,19 +380,27 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
   .rc-qr{text-align:center;margin-top:10px;font-size:10.5px}
   .rc-qr img{width:28mm;height:28mm;display:block;margin:0 auto 2px}
   .rc-thanks{text-align:center;margin-top:10px;font-style:italic;border-top:1px dashed #000;padding-top:6px}
-  /* Tem dán decal 2 cột — mỗi tem 35×22mm (có thể chỉnh trong labelHtml) */
-  @page{size:74mm 24mm;margin:0}
-  .labels{display:block;width:74mm;margin:0 auto;font-family:Arial,Helvetica,sans-serif;color:#000}
-  .lbl-row{width:74mm;height:24mm;display:flex;gap:2mm;padding:1mm 1mm;box-sizing:border-box;break-inside:avoid;page-break-inside:avoid;page-break-after:always}
-  .lbl-row:last-child{page-break-after:auto}
-  .lbl{width:35mm;height:22mm;padding:1mm;box-sizing:border-box;display:flex;flex-direction:row;align-items:center;gap:1mm;overflow:hidden}
-  .lbl-empty{width:35mm;height:22mm}
-  .lbl-qr{width:17mm;height:17mm;flex-shrink:0;object-fit:contain}
-  .lbl-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:.2mm;line-height:1.05}
-  .lbl-shop{font-size:4.6pt;font-weight:700;letter-spacing:.02em}
-  .lbl-name{font-weight:700;font-size:5.2pt;max-height:5.5mm;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-  .lbl-price{font-weight:700;font-size:8pt;margin-top:.4mm}
-  .lbl-code{font-size:4.4pt;font-variant-numeric:tabular-nums;word-break:break-all;color:#333;margin-top:.1mm}
+  /* Tem mode A: 1 cột 72mm (phù hợp máy in bill nhiệt POS-80C) */
+  .labels.mode-single{display:block;width:72mm;margin:0 auto;font-family:Arial,Helvetica,sans-serif;color:#000}
+  .labels.mode-single .lbl{width:72mm;padding:3mm 2mm;box-sizing:border-box;display:flex;flex-direction:row;align-items:center;gap:3mm;border-bottom:1px dashed #000;break-inside:avoid;page-break-inside:avoid}
+  .labels.mode-single .lbl:last-child{border-bottom:0}
+  .labels.mode-single .lbl-qr{width:22mm;height:22mm;flex-shrink:0;object-fit:contain}
+  .labels.mode-single .lbl-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:.6mm}
+  .labels.mode-single .lbl-shop{font-size:8pt;font-weight:700;line-height:1.1}
+  .labels.mode-single .lbl-name{font-weight:700;font-size:10pt;line-height:1.2;max-height:9mm;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .labels.mode-single .lbl-price{font-weight:700;font-size:13pt;line-height:1;margin-top:.6mm}
+  .labels.mode-single .lbl-code{font-size:7.5pt;line-height:1.1;word-break:break-all;color:#333;margin-top:.4mm}
+  /* Tem mode B: decal 2 cột 35×22mm (cần máy in tem chuyên dụng với cảm biến khe) */
+  .labels.mode-grid{display:block;width:74mm;margin:0 auto;font-family:Arial,Helvetica,sans-serif;color:#000}
+  .labels.mode-grid .lbl-row{width:74mm;height:24mm;display:flex;gap:2mm;padding:1mm;box-sizing:border-box;break-inside:avoid;page-break-inside:avoid}
+  .labels.mode-grid .lbl{width:35mm;height:22mm;padding:1mm;box-sizing:border-box;display:flex;flex-direction:row;align-items:center;gap:1mm;overflow:hidden}
+  .labels.mode-grid .lbl-empty{width:35mm;height:22mm}
+  .labels.mode-grid .lbl-qr{width:17mm;height:17mm;flex-shrink:0;object-fit:contain}
+  .labels.mode-grid .lbl-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:.2mm;line-height:1.05}
+  .labels.mode-grid .lbl-shop{font-size:4.6pt;font-weight:700}
+  .labels.mode-grid .lbl-name{font-weight:700;font-size:5.2pt;max-height:5.5mm;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .labels.mode-grid .lbl-price{font-weight:700;font-size:8pt;margin-top:.4mm}
+  .labels.mode-grid .lbl-code{font-size:4.4pt;word-break:break-all;color:#333}
 }
 .bill-summary .s-row{display:flex;justify-content:space-between;align-items:center}
 /* Thanh tab nhiều hoá đơn chờ (giống KiotViet) */
@@ -1860,26 +1868,26 @@ function ensureLabelCode(p){
   p.barcodes=Array.isArray(p.barcodes)?p.barcodes.concat([code]):[code];
   save();return code;
 }
+const LBL_MODE_KEY="myphamHH_labelMode";
+function getLabelMode(){try{return localStorage.getItem(LBL_MODE_KEY)||"single";}catch(e){return "single";}}
+function setLabelMode(m){try{localStorage.setItem(LBL_MODE_KEY,m);}catch(e){}}
 function labelHtml(p,qty){
   const code=ensureLabelCode(p);
   const qr=qrDataUrl(code,200);
-  const one=`<div class="lbl">
-    <img class="lbl-qr" src="${qr}" alt="">
-    <div class="lbl-info">
-      <div class="lbl-shop">HOÀNG HIỀN</div>
-      <div class="lbl-name">${esc(p.name)}</div>
-      <div class="lbl-price">${money(p.price||0)}</div>
-      <div class="lbl-code">${esc(code)}</div>
-    </div>
-  </div>`;
-  const empty=`<div class="lbl-empty"></div>`;
-  // Gom 2 tem/hàng — số lẻ thêm 1 ô trống cuối
-  let rows="";
-  for(let i=0;i<qty;i+=2){
-    const second=(i+1<qty)?one:empty;
-    rows+=`<div class="lbl-row">${one}${second}</div>`;
+  const mode=getLabelMode();
+  const one=mode==="grid"?
+    `<div class="lbl"><img class="lbl-qr" src="${qr}" alt=""><div class="lbl-info"><div class="lbl-shop">HOÀNG HIỀN</div><div class="lbl-name">${esc(p.name)}</div><div class="lbl-price">${money(p.price||0)}</div><div class="lbl-code">${esc(code)}</div></div></div>`:
+    `<div class="lbl"><img class="lbl-qr" src="${qr}" alt=""><div class="lbl-info"><div class="lbl-shop">MỸ PHẨM HOÀNG HIỀN</div><div class="lbl-name">${esc(p.name)}</div><div class="lbl-price">${money(p.price||0)}</div><div class="lbl-code">${esc(code)}</div></div></div>`;
+  if(mode==="grid"){
+    const empty=`<div class="lbl-empty"></div>`;
+    let rows="";
+    for(let i=0;i<qty;i+=2){
+      const second=(i+1<qty)?one:empty;
+      rows+=`<div class="lbl-row">${one}${second}</div>`;
+    }
+    return`<div class="labels mode-grid">${rows}</div>`;
   }
-  return`<div class="labels">${rows}</div>`;
+  return`<div class="labels mode-single">${Array(qty).fill(one).join("")}</div>`;
 }
 function printLabels(id,qty){
   const p=byId(DB.products||[],id);if(!p){toast("Không tìm thấy sản phẩm");return;}
@@ -1904,7 +1912,16 @@ function askPrintLabels(productId,defaultQty){
         <span style="font-size:12.5px">Mã này đã được lưu vào sản phẩm. Khi bán hàng, quét QR trên tem sẽ ra đúng sản phẩm và tự trừ kho.</span>
       </div>
       <div class="field"><label>Số tem cần in</label><input id="lblQty" type="number" min="1" max="200" value="${n}" inputmode="numeric"></div>
-      <div class="muted" style="font-size:12.5px">In trên giấy decal <b>2 cột</b>, khổ <b>35×22mm/tem</b> (74mm ngang). Máy in tem nhiệt Xprinter/Gprinter đặt khổ giấy 74×24mm trong driver.</div>
+      <div class="field"><label>Kiểu in</label>
+        <div class="pay-toggle" id="lblModeT">
+          <button type="button" data-v="single" class="${getLabelMode()==="single"?"active":""}" onclick="document.querySelectorAll('#lblModeT button').forEach(b=>b.classList.toggle('active',b.dataset.v===this.dataset.v));setLabelMode('single')">📄 1 cột (máy in bill 80mm)</button>
+          <button type="button" data-v="grid" class="${getLabelMode()==="grid"?"active":""}" onclick="document.querySelectorAll('#lblModeT button').forEach(b=>b.classList.toggle('active',b.dataset.v===this.dataset.v));setLabelMode('grid')">▦ 2 cột (decal die-cut)</button>
+        </div>
+      </div>
+      <div class="muted" style="font-size:12px;margin-top:4px">
+        <b>1 cột</b>: in trên máy bill nhiệt 80mm (POS-80C, Xprinter bill…), mỗi tem 72×~22mm ngăn cách bằng nét đứt.<br>
+        <b>2 cột</b>: cần máy in tem chuyên dụng có cảm biến khe (Xprinter XP-460B, Gprinter GP-1324D…) + giấy decal 35×22mm.
+      </div>
     </div>
     <div class="modal-foot">
       <button class="btn ghost" onclick="closeModal()">Bỏ qua</button>
