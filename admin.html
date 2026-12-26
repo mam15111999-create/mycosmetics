@@ -355,11 +355,12 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 /* Phiếu in khổ 80mm */
 #printArea{display:none}
 @media print{
-  @page{size:80mm auto;margin:0}
-  html,body{background:#fff!important;overflow:visible!important;height:auto!important;margin:0!important;padding:0!important;width:80mm!important}
+  /* Đầu in POS-80C chỉ rộng 72mm: nội dung rộng hơn là Chrome tự thu nhỏ cả trang */
+  @page{margin:0}
+  html,body{background:#fff!important;overflow:visible!important;height:auto!important;margin:0!important;padding:0!important}
   body>*:not(#printArea){display:none!important}
-  #printArea{display:block!important;width:80mm;margin:0;padding:0}
-  .rc{width:72mm;margin:0 auto;padding:3mm 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.45;color:#000}
+  #printArea{display:block!important}
+  .rc{width:72mm;box-sizing:border-box;margin:0 auto;padding:3mm 2mm;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.45;color:#000}
   .rc-shop{text-align:center;font-weight:700;font-size:16px;letter-spacing:.03em}
   .rc-sub{text-align:center;font-size:11px;margin:2px 0 8px}
   .rc-title{text-align:center;font-weight:700;font-size:14px;border-top:1px dashed #000;border-bottom:1px dashed #000;padding:5px 0;margin-bottom:6px}
@@ -381,26 +382,24 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
   .rc-qr img{width:28mm;height:28mm;display:block;margin:0 auto 2px}
   .rc-thanks{text-align:center;margin-top:10px;font-style:italic;border-top:1px dashed #000;padding-top:6px}
   /* Tem mode A: 1 cột 72mm (phù hợp máy in bill nhiệt POS-80C) */
-  .labels.mode-single{display:block;width:72mm;margin:0 auto;padding:2mm 0;font-family:Arial,Helvetica,sans-serif;color:#000}
+  .labels.mode-single{display:block;width:72mm;overflow:hidden;font-family:Arial,Helvetica,sans-serif;color:#000}
   .labels.mode-single .lbl{width:72mm;padding:3mm 2mm;box-sizing:border-box;display:flex;flex-direction:row;align-items:center;gap:3mm;border-bottom:1px dashed #000;break-inside:avoid;page-break-inside:avoid}
   .labels.mode-single .lbl:last-child{border-bottom:0}
-  .labels.mode-single .lbl-qr{width:22mm;height:22mm;flex-shrink:0;object-fit:contain}
+  .labels.mode-single svg{flex-shrink:0}
   .labels.mode-single .lbl-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:.6mm}
   .labels.mode-single .lbl-shop{font-size:8pt;font-weight:700;line-height:1.1}
   .labels.mode-single .lbl-name{font-weight:700;font-size:10pt;line-height:1.2;max-height:9mm;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
   .labels.mode-single .lbl-price{font-weight:700;font-size:13pt;line-height:1;margin-top:.6mm}
-  .labels.mode-single .lbl-code{font-size:7.5pt;line-height:1.1;word-break:break-all;color:#333;margin-top:.4mm}
-  /* Tem mode B: decal 2 cột 35×22mm (cần máy in tem chuyên dụng với cảm biến khe) */
-  .labels.mode-grid{display:block;width:74mm;margin:0 auto;font-family:Arial,Helvetica,sans-serif;color:#000}
-  .labels.mode-grid .lbl-row{width:74mm;height:24mm;display:flex;gap:2mm;padding:1mm;box-sizing:border-box;break-inside:avoid;page-break-inside:avoid}
-  .labels.mode-grid .lbl{width:35mm;height:22mm;padding:1mm;box-sizing:border-box;display:flex;flex-direction:row;align-items:center;gap:1mm;overflow:hidden}
-  .labels.mode-grid .lbl-empty{width:35mm;height:22mm}
-  .labels.mode-grid .lbl-qr{width:17mm;height:17mm;flex-shrink:0;object-fit:contain}
-  .labels.mode-grid .lbl-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:.2mm;line-height:1.05}
-  .labels.mode-grid .lbl-shop{font-size:4.6pt;font-weight:700}
-  .labels.mode-grid .lbl-name{font-weight:700;font-size:5.2pt;max-height:5.5mm;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-  .labels.mode-grid .lbl-price{font-weight:700;font-size:8pt;margin-top:.4mm}
-  .labels.mode-grid .lbl-code{font-size:4.4pt;word-break:break-all;color:#333}
+  .labels.mode-single .lbl-code{font-size:7.5pt;line-height:1.1;word-break:break-all;margin-top:.4mm}
+  /* Decal 2 cột: mọi vị trí tính bằng mm trong decalHtml */
+  .decal{position:relative;width:72mm;overflow:hidden;font-family:Arial,Helvetica,sans-serif;font-weight:700;color:#000;break-inside:avoid}
+  .decal>*{position:absolute}
+  .dc{display:flex;gap:1.6mm;align-items:center}
+  .dc svg{display:block;flex-shrink:0}
+  .dc-t{flex:1;min-width:0;white-space:nowrap}
+  .dc-t div{line-height:1.05}
+  .dc-fr{border:solid #000;border-width:.25mm .25mm .25mm 0;box-sizing:border-box}
+  .dc-ln{border-left:.375mm solid #000;top:0}
 }
 .bill-summary .s-row{display:flex;justify-content:space-between;align-items:center}
 /* Thanh tab nhiều hoá đơn chờ (giống KiotViet) */
@@ -1859,7 +1858,7 @@ function printBill(id){
 }
 window.openBillDetail=openBillDetail;window.printBill=printBill;
 
-/* ---- In tem dán sản phẩm (40x30mm) ---- */
+/* ---- In tem dán sản phẩm ---- */
 // Trả về mã dán lên tem — ưu tiên mã vạch đã có, nếu chưa thì tự sinh mã nội bộ HHxxxxxx và gán cho SP
 function ensureLabelCode(p){
   const codes=productCodes(p);
@@ -1868,66 +1867,123 @@ function ensureLabelCode(p){
   p.barcodes=Array.isArray(p.barcodes)?p.barcodes.concat([code]):[code];
   save();return code;
 }
-const LBL_MODE_KEY="myphamHH_labelMode";
-function getLabelMode(){try{return localStorage.getItem(LBL_MODE_KEY)||"single";}catch(e){return "single";}}
+const LBL_MODE_KEY="myphamHH_labelMode_v2";
+function getLabelMode(){try{return localStorage.getItem(LBL_MODE_KEY)||"grid";}catch(e){return "grid";}}
 function setLabelMode(m){try{localStorage.setItem(LBL_MODE_KEY,m);}catch(e){}}
-function labelHtml(p,qty){
-  const code=ensureLabelCode(p);
-  const qr=qrDataUrl(code,200);
-  const mode=getLabelMode();
-  const one=mode==="grid"?
-    `<div class="lbl"><img class="lbl-qr" src="${qr}" alt=""><div class="lbl-info"><div class="lbl-shop">HOÀNG HIỀN</div><div class="lbl-name">${esc(p.name)}</div><div class="lbl-price">${money(p.price||0)}</div><div class="lbl-code">${esc(code)}</div></div></div>`:
-    `<div class="lbl"><img class="lbl-qr" src="${qr}" alt=""><div class="lbl-info"><div class="lbl-shop">MỸ PHẨM HOÀNG HIỀN</div><div class="lbl-name">${esc(p.name)}</div><div class="lbl-price">${money(p.price||0)}</div><div class="lbl-code">${esc(code)}</div></div></div>`;
-  if(mode==="grid"){
-    const empty=`<div class="lbl-empty"></div>`;
-    let rows="";
-    for(let i=0;i<qty;i+=2){
-      const second=(i+1<qty)?one:empty;
-      rows+=`<div class="lbl-row">${one}${second}</div>`;
-    }
-    return`<div class="labels mode-grid">${rows}</div>`;
-  }
-  return`<div class="labels mode-single">${Array(qty).fill(one).join("")}</div>`;
+
+/* Cuộn decal 2 cột 35×22mm trên POS-80C, đơn vị mm, đo từ tờ in thử 26/12/2026.
+   Máy không có mắt đọc khe nên mọi vị trí tính từ mép dao cắt (khe giữa 2 hàng tem phải trùng mép dao).
+   left/top: góc tem đầu tiên in được; w: bước cột; pitch: bước hàng; rows: số hàng tối đa trên giấy 210mm */
+const DECAL={left:-1.5,top:16.4,w:34.8,pitch:24.5,boxW:30,boxH:13.2,boxTop:3.3,liner:68.9,rows:7};
+const DECAL_KEY="myphamHH_decal_v1";
+function getDecalAdj(){const d={dy:0,dx:0,pitch:DECAL.pitch};try{return Object.assign(d,JSON.parse(localStorage.getItem(DECAL_KEY)||"null"));}catch(e){return d;}}
+function setDecalAdj(a){try{localStorage.setItem(DECAL_KEY,JSON.stringify(a));}catch(e){}}
+
+// QR vẽ bằng vector, mỗi ô là bội số của điểm in 203dpi (0,125mm) để máy nhiệt in ra nét
+function qrSvg(text,maxMm){
+  const q=new QRCode(document.createElement("div"),{text,width:64,height:64,correctLevel:QRCode.CorrectLevel.M})._oQRCode;
+  const n=q.getModuleCount(),mm=Math.max(1,Math.floor(maxMm/n/.125))*.125*n;
+  let d="";for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))d+=`M${c} ${r}h1v1h-1z`;
+  return{mm,svg:`<svg width="${mm}mm" height="${mm}mm" viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges"><path d="${d}" fill="#000"/></svg>`};
 }
-function printLabels(id,qty){
-  const p=byId(DB.products||[],id);if(!p){toast("Không tìm thấy sản phẩm");return;}
-  const n=Math.max(1,Math.min(200,+qty||1));
+let _lblCtx=null;
+function textMm(t,pt){_lblCtx=_lblCtx||document.createElement("canvas").getContext("2d");_lblCtx.font="bold 100px Arial, Helvetica, sans-serif";return _lblCtx.measureText(t).width/100*pt*25.4/72;}
+function wrapMm(t,pt,w,max){
+  const lines=[""];
+  for(const word of String(t).trim().split(/\s+/)){
+    const cur=lines[lines.length-1],next=cur?cur+" "+word:word;
+    if(!cur||textMm(next,pt)<=w)lines[lines.length-1]=next;else lines.push(word);
+  }
+  const out=lines.slice(0,max);
+  if(lines.length>max)out[max-1]+="…";
+  return out.map(l=>{if(textMm(l,pt)<=w)return l;l=l.replace(/…$/,"");while(l&&textMm(l+"…",pt)>w)l=l.slice(0,-1);return l+"…";});
+}
+function decalHtml(p,qty,test){
+  const a=getDecalAdj(),code=ensureLabelCode(p),qr=qrSvg(code,DECAL.boxH),tw=DECAL.boxW-qr.mm-1.6;
+  const namePt=[7,6.5,6,5.5].find(pt=>!wrapMm(p.name,pt,tw,3).join("").includes("…"))||5.5;
+  const name=wrapMm(p.name,namePt,tw,3),price=money(p.price||0);
+  const pricePt=Math.min(10.5,10.5*tw/textMm(price,10.5));
+  const foot=test?`D${a.dy} N${a.dx} B${a.pitch}`:code;
+  const box=`${qr.svg}<div class="dc-t">${name.length<3?`<div style="font-size:5.5pt">HOÀNG HIỀN</div>`:""}${name.map(l=>`<div style="font-size:${namePt}pt">${esc(l)}</div>`).join("")}<div style="font-size:${pricePt.toFixed(2)}pt">${price}</div><div style="font-size:${Math.min(5.5,5.5*tw/textMm(foot,5.5)).toFixed(2)}pt">${esc(foot)}</div></div>`;
+  let out="",end=0;
+  for(let i=0;i<qty;i++){
+    const x=DECAL.left+a.dx+(i%2)*DECAL.w,y=DECAL.top+a.dy+(i>>1)*a.pitch;
+    end=y+DECAL.boxTop+DECAL.boxH;
+    if(test)out+=`<div class="dc-fr" style="left:${(x+2).toFixed(3)}mm;top:${(y+1).toFixed(3)}mm;width:31mm;height:19.5mm"></div>`;
+    out+=`<div class="dc" style="left:${(x+(DECAL.w-DECAL.boxW)/2).toFixed(3)}mm;top:${(y+DECAL.boxTop).toFixed(3)}mm;width:${DECAL.boxW}mm;height:${DECAL.boxH}mm">${box}</div>`;
+  }
+  // Vạch mảnh trên mép giấy lót (không phải giấy nhiệt nên không hiện chữ): thiếu nó driver kéo hụt giấy ở đoạn trắng
+  return`<div class="decal" style="height:${end.toFixed(3)}mm"><div class="dc-ln" style="left:${(DECAL.liner+a.dx).toFixed(3)}mm;height:${end.toFixed(3)}mm"></div>${out}</div>`;
+}
+function singleHtml(p,qty){
+  const code=ensureLabelCode(p);
+  const one=`<div class="lbl">${qrSvg(code,22).svg}<div class="lbl-info"><div class="lbl-shop">MỸ PHẨM HOÀNG HIỀN</div><div class="lbl-name">${esc(p.name)}</div><div class="lbl-price">${money(p.price||0)}</div><div class="lbl-code">${esc(code)}</div></div></div>`;
+  return`<div class="labels mode-single">${one.repeat(qty)}</div>`;
+}
+function printHtml(html){
   let area=document.getElementById("printArea");
   if(!area){area=document.createElement("div");area.id="printArea";document.body.appendChild(area);}
-  area.innerHTML=labelHtml(p,n);
+  area.innerHTML=html;
   setTimeout(()=>window.print(),80);
+}
+function printLabels(id,qty,test){
+  const p=byId(DB.products||[],id);if(!p){toast("Không tìm thấy sản phẩm");return;}
+  const n=Math.max(1,Math.min(200,Math.round(+qty)||1));
+  if(getLabelMode()!=="grid"){printHtml(singleHtml(p,n));return;}
+  const batch=Math.min(n,DECAL.rows*2);
+  printHtml(decalHtml(p,batch,test));
+  // Giấy trong driver chỉ dài 210mm nên in nhiều tem phải chia lượt
+  if(n>batch)window.addEventListener("afterprint",()=>setTimeout(()=>askPrintLabels(id,n-batch),300),{once:true});
 }
 function askPrintLabels(productId,defaultQty){
   const p=byId(DB.products||[],productId);if(!p)return;
   const n=Math.max(1,Math.min(200,+defaultQty||1));
-  const code=ensureLabelCode(p); // tạo mã nếu SP chưa có, lưu luôn vào p.barcodes để scan khi bán nhận ra
-  const hadBefore=productCodes(p).length>1||(p.sku&&normCode(p.sku)!==normCode(code));
-  mountModal(`<div class="modal" style="max-width:400px">
+  const code=ensureLabelCode(p);
+  if(document.getElementById("modalMount").firstElementChild)pushModal();
+  mountModal(`<div class="modal" style="max-width:420px">
     <div class="modal-head"><h2>🏷 In tem dán sản phẩm</h2><button class="icon-btn" onclick="closeModal()">✕</button></div>
     <div class="modal-body">
       <div style="font-weight:700;color:var(--plum)">${esc(p.name)}</div>
-      <div class="muted" style="font-size:13px;margin-bottom:12px">${money(p.price||0)}</div>
-      <div class="calc-note" style="margin-bottom:14px;background:#eaf7ef;border-color:#c5e9d4;color:#1b6a40">
-        <b>Mã sẽ in trên tem: ${esc(code)}</b><br>
-        <span style="font-size:12.5px">Mã này đã được lưu vào sản phẩm. Khi bán hàng, quét QR trên tem sẽ ra đúng sản phẩm và tự trừ kho.</span>
-      </div>
+      <div class="muted" style="font-size:13px;margin-bottom:12px">${money(p.price||0)} · mã ${esc(code)}</div>
       <div class="field"><label>Số tem cần in</label><input id="lblQty" type="number" min="1" max="200" value="${n}" inputmode="numeric"></div>
-      <div class="field"><label>Kiểu in</label>
+      <div class="field"><label>Loại giấy</label>
         <div class="pay-toggle" id="lblModeT">
-          <button type="button" data-v="single" class="${getLabelMode()==="single"?"active":""}" onclick="document.querySelectorAll('#lblModeT button').forEach(b=>b.classList.toggle('active',b.dataset.v===this.dataset.v));setLabelMode('single')">📄 1 cột (máy in bill 80mm)</button>
-          <button type="button" data-v="grid" class="${getLabelMode()==="grid"?"active":""}" onclick="document.querySelectorAll('#lblModeT button').forEach(b=>b.classList.toggle('active',b.dataset.v===this.dataset.v));setLabelMode('grid')">▦ 2 cột (decal die-cut)</button>
+          <button type="button" data-v="grid">▦ Decal 2 cột</button>
+          <button type="button" data-v="single">📄 Giấy bill</button>
         </div>
       </div>
-      <div class="muted" style="font-size:12px;margin-top:4px">
-        <b>1 cột</b>: in trên máy bill nhiệt 80mm (POS-80C, Xprinter bill…), mỗi tem 72×~22mm ngăn cách bằng nét đứt.<br>
-        <b>2 cột</b>: cần máy in tem chuyên dụng có cảm biến khe (Xprinter XP-460B, Gprinter GP-1324D…) + giấy decal 35×22mm.
+      <div id="lblGrid">
+        <div class="calc-note" style="font-size:12.5px;line-height:1.55">Trước khi in: kéo giấy cho <b>khe giữa 2 hàng tem trùng mép dao cắt</b>. Hàng đầu tiên máy bỏ trống. Mỗi lượt in tối đa ${DECAL.rows*2} tem.</div>
+        <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600;font-size:13.5px">Chỉnh khi tem in bị lệch</summary>
+          <div id="lblAdj" style="margin-top:10px;display:flex;flex-direction:column;gap:8px"></div>
+        </details>
       </div>
     </div>
     <div class="modal-foot">
-      <button class="btn ghost" onclick="closeModal()">Bỏ qua</button>
+      <button class="btn" id="testLbl" title="In 4 tem có khung để xem lệch bao nhiêu">🧪 In thử</button>
       <button class="btn primary" style="flex:1" id="doPrintLbl">🖨 In ngay</button>
     </div>
   </div>`,{dialog:true});
+  const showMode=()=>{
+    const m=getLabelMode();
+    document.querySelectorAll("#lblModeT button").forEach(b=>b.classList.toggle("active",b.dataset.v===m));
+    document.getElementById("lblGrid").hidden=document.getElementById("testLbl").hidden=m!=="grid";
+  };
+  document.querySelectorAll("#lblModeT button").forEach(b=>b.onclick=()=>{setLabelMode(b.dataset.v);showMode();});
+  showMode();
+  const ADJ=[["dy","Lên / xuống","↑","↓",.5],["dx","Trái / phải","←","→",.5],["pitch","Khoảng cách hàng","−","＋",.1]];
+  const drawAdj=()=>{
+    const a=getDecalAdj(),el=document.getElementById("lblAdj");
+    el.innerHTML=ADJ.map(([k,t,l,r])=>`<div style="display:flex;align-items:center;gap:8px"><span style="flex:1;font-size:13.5px">${t}</span><button type="button" class="btn sm" data-k="${k}" data-d="-1" aria-label="${t}: giảm">${l}</button><b style="min-width:62px;text-align:center;font-variant-numeric:tabular-nums">${k!=="pitch"&&a[k]>0?"+":""}${a[k].toLocaleString("vi-VN")} mm</b><button type="button" class="btn sm" data-k="${k}" data-d="1" aria-label="${t}: tăng">${r}</button></div>`).join("")+`<button type="button" class="btn sm ghost" data-reset="1" style="align-self:flex-start">Về mặc định</button>`;
+    el.querySelectorAll("button").forEach(b=>b.onclick=()=>{
+      if(b.dataset.reset)setDecalAdj({});
+      else{const v=getDecalAdj(),k=b.dataset.k,step=ADJ.find(x=>x[0]===k)[4],lim=k==="pitch"?[20,30]:[-12,12];
+        v[k]=Math.min(lim[1],Math.max(lim[0],Math.round((v[k]+step*b.dataset.d)*10)/10));setDecalAdj(v);}
+      drawAdj();
+    });
+  };
+  drawAdj();
+  document.getElementById("testLbl").onclick=()=>printLabels(productId,4,true);
   document.getElementById("doPrintLbl").onclick=()=>{
     const q=+document.getElementById("lblQty").value||1;
     closeModal();printLabels(productId,q);
