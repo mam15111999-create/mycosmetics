@@ -355,11 +355,11 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 /* Phiếu in khổ 80mm */
 #printArea{display:none}
 @media print{
-  @page{margin:5mm}
-  html,body{background:#fff!important;overflow:visible!important;height:auto!important}
+  @page{size:80mm auto;margin:0}
+  html,body{background:#fff!important;overflow:visible!important;height:auto!important;margin:0!important;padding:0!important;width:80mm!important}
   body>*:not(#printArea){display:none!important}
-  #printArea{display:block!important}
-  .rc{width:72mm;margin:0 auto;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.45;color:#000}
+  #printArea{display:block!important;width:80mm;margin:0;padding:0}
+  .rc{width:72mm;margin:0 auto;padding:3mm 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.45;color:#000}
   .rc-shop{text-align:center;font-weight:700;font-size:16px;letter-spacing:.03em}
   .rc-sub{text-align:center;font-size:11px;margin:2px 0 8px}
   .rc-title{text-align:center;font-weight:700;font-size:14px;border-top:1px dashed #000;border-bottom:1px dashed #000;padding:5px 0;margin-bottom:6px}
@@ -381,7 +381,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
   .rc-qr img{width:28mm;height:28mm;display:block;margin:0 auto 2px}
   .rc-thanks{text-align:center;margin-top:10px;font-style:italic;border-top:1px dashed #000;padding-top:6px}
   /* Tem mode A: 1 cột 72mm (phù hợp máy in bill nhiệt POS-80C) */
-  .labels.mode-single{display:block;width:72mm;margin:0 auto;font-family:Arial,Helvetica,sans-serif;color:#000}
+  .labels.mode-single{display:block;width:72mm;margin:0 auto;padding:2mm 0;font-family:Arial,Helvetica,sans-serif;color:#000}
   .labels.mode-single .lbl{width:72mm;padding:3mm 2mm;box-sizing:border-box;display:flex;flex-direction:row;align-items:center;gap:3mm;border-bottom:1px dashed #000;break-inside:avoid;page-break-inside:avoid}
   .labels.mode-single .lbl:last-child{border-bottom:0}
   .labels.mode-single .lbl-qr{width:22mm;height:22mm;flex-shrink:0;object-fit:contain}
