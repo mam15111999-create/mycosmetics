@@ -398,7 +398,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
   .dc svg{display:block;flex-shrink:0}
   .dc-t{flex:1;min-width:0;white-space:nowrap}
   .dc-t div{line-height:1.05}
-  .dc-fr{border:solid #000;border-width:.25mm .25mm .25mm 0;box-sizing:border-box}
+  .dc-fr{border:.25mm solid #000;box-sizing:border-box}
   .dc-ln{border-left:.375mm solid #000;top:0}
 }
 .bill-summary .s-row{display:flex;justify-content:space-between;align-items:center}
@@ -1908,12 +1908,14 @@ function decalHtml(p,qty,test){
   let out="",end=0;
   for(let i=0;i<qty;i++){
     const x=DECAL.left+a.dx+(i%2)*DECAL.w,y=DECAL.top+a.dy+(i>>1)*a.pitch;
-    end=y+DECAL.boxTop+DECAL.boxH;
-    if(test)out+=`<div class="dc-fr" style="left:${(x+2).toFixed(3)}mm;top:${(y+1).toFixed(3)}mm;width:31mm;height:19.5mm"></div>`;
+    end=y+DECAL.boxTop+DECAL.boxH+(test?.6:0);
+    if(test){const fl=Math.max(.125,x+1.2),ft=y+DECAL.boxTop-1.2;out+=`<div class="dc-fr" style="left:${fl.toFixed(3)}mm;top:${ft.toFixed(3)}mm;width:${(x+33.5-fl).toFixed(3)}mm;height:${(end-ft).toFixed(3)}mm"></div>`;}
     out+=`<div class="dc" style="left:${(x+(DECAL.w-DECAL.boxW)/2).toFixed(3)}mm;top:${(y+DECAL.boxTop).toFixed(3)}mm;width:${DECAL.boxW}mm;height:${DECAL.boxH}mm">${box}</div>`;
   }
+  // Giấy nằm lệch phải thì mép lót phải ra ngoài đầu in, khi đó dùng mép lót trái
+  const liner=DECAL.liner+a.dx<=71.4?DECAL.liner+a.dx:DECAL.left+a.dx-.9;
   // Vạch mảnh trên mép giấy lót (không phải giấy nhiệt nên không hiện chữ): thiếu nó driver kéo hụt giấy ở đoạn trắng
-  return`<div class="decal" style="height:${end.toFixed(3)}mm"><div class="dc-ln" style="left:${(DECAL.liner+a.dx).toFixed(3)}mm;height:${end.toFixed(3)}mm"></div>${out}</div>`;
+  return`<div class="decal" style="height:${end.toFixed(3)}mm"><div class="dc-ln" style="left:${liner.toFixed(3)}mm;height:${end.toFixed(3)}mm"></div>${out}</div>`;
 }
 function singleHtml(p,qty){
   const code=ensureLabelCode(p);
@@ -1977,7 +1979,8 @@ function askPrintLabels(productId,defaultQty){
     el.innerHTML=ADJ.map(([k,t,l,r])=>`<div style="display:flex;align-items:center;gap:8px"><span style="flex:1;font-size:13.5px">${t}</span><button type="button" class="btn sm" data-k="${k}" data-d="-1" aria-label="${t}: giảm">${l}</button><b style="min-width:62px;text-align:center;font-variant-numeric:tabular-nums">${k!=="pitch"&&a[k]>0?"+":""}${a[k].toLocaleString("vi-VN")} mm</b><button type="button" class="btn sm" data-k="${k}" data-d="1" aria-label="${t}: tăng">${r}</button></div>`).join("")+`<button type="button" class="btn sm ghost" data-reset="1" style="align-self:flex-start">Về mặc định</button>`;
     el.querySelectorAll("button").forEach(b=>b.onclick=()=>{
       if(b.dataset.reset)setDecalAdj({});
-      else{const v=getDecalAdj(),k=b.dataset.k,step=ADJ.find(x=>x[0]===k)[4],lim=k==="pitch"?[20,30]:[-12,12];
+      else{const v=getDecalAdj(),k=b.dataset.k,step=ADJ.find(x=>x[0]===k)[4],lim={pitch:[20,30],dy:[-12,12],dx:[-.5,5]}[k];
+        if(k==="dx"&&(v.dx+step*b.dataset.d<lim[0]||v.dx+step*b.dataset.d>lim[1]))toast("Hết tầm in của máy — hãy dịch cuộn giấy trong máy");
         v[k]=Math.min(lim[1],Math.max(lim[0],Math.round((v[k]+step*b.dataset.d)*10)/10));setDecalAdj(v);}
       drawAdj();
     });
